@@ -211,15 +211,16 @@ namespace StealthBrowser.Handlers {
 			int code = response.StatusCode;
 
 
-			// exit if frame is invalid (if the frame has closed, for example)
-			if (!frame.IsValid) {
-				return;
-			}
-
-
-			// only the main frame's load result may navigate the page:
-			// a subresource (image/script/xhr) 404/5xx must not hijack the whole page
-			if (!frame.IsMain) {
+			// only the result of the top level document may navigate the page:
+			// a subresource (image/script/xhr/favicon) 404/5xx must not hijack the whole page.
+			// NOTE: frame.IsMain alone is NOT enough - subresources loaded by the main
+			// frame also report IsMain == true, so the resource type must match too.
+			bool frameIsValid = frame != null && frame.IsValid;
+			bool frameIsMain = frameIsValid && frame.IsMain;
+			if (!LoadFailurePolicy.ShouldHandleLoadResult(
+					frameIsValid: frameIsValid,
+					frameIsMain: frameIsMain,
+					isMainFrameResource: request.ResourceType == ResourceType.MainFrame)) {
 				return;
 			}
 
