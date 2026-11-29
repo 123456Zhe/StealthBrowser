@@ -19,7 +19,7 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
-      - name: Test (regression: subresource 404/5xx must not hijack page)
+      - name: "Test (regression: subresource 404/5xx must not hijack page)"
         run: dotnet test tests/StealthBrowser.Tests/StealthBrowser.Tests.csproj -c Release
 
       - name: Publish (self-contained, portable)
