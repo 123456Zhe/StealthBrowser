@@ -14,6 +14,10 @@
       这样回归用例可以在任意平台（含 Linux CI）上跑，不需要 Chromium 运行时。
     -->
     <Compile Include="../../src/Handlers/LoadFailurePolicy.cs" Link="LoadFailurePolicy.cs" />
+    <!-- 同样不依赖 CEF / WinForms 的纯逻辑：配置值转换（#7）、站点权限记录（#8）、favicon 抓取规则（#9） -->
+    <Compile Include="../../src/Managers/ConfigValue.cs" Link="ConfigValue.cs" />
+    <Compile Include="../../src/Managers/PermissionStore.cs" Link="PermissionStore.cs" />
+    <Compile Include="../../src/Utils/FaviconFetchPolicy.cs" Link="FaviconFetchPolicy.cs" />
   </ItemGroup>
 
   <ItemGroup>
