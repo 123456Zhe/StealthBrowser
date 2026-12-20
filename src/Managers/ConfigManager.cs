@@ -58,17 +58,18 @@ namespace StealthBrowser.Managers {
 		/// <summary>
 		/// Returns the integer setting for the given key
 		/// </summary>
+		/// <remarks>Issue #7: a stored 0 is returned as 0; only a missing key (or an
+		/// unreadable value) falls back to <paramref name="defaultVal"/>.</remarks>
 		public static int GetInt(string key, int defaultVal = 0) {
-			var val = Convert.ToInt32(Get(key, defaultVal));
-			return val == 0 ? defaultVal : val;
+			return ConfigValue.ToInt(Get(key, null), defaultVal);
 		}
 
 		/// <summary>
 		/// Returns the double setting for the given key
 		/// </summary>
+		/// <remarks>Same rule as <see cref="GetInt"/>: a stored 0.0 is a real value.</remarks>
 		public static double GetDouble(string key, double defaultVal = 0.0) {
-			var val = Convert.ToDouble(Get(key, defaultVal));
-			return val == 0 ? defaultVal : val;
+			return ConfigValue.ToDouble(Get(key, null), defaultVal);
 		}
 
 		/// <summary>
