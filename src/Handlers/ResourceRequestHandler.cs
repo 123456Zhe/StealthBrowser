@@ -260,8 +260,9 @@ namespace StealthBrowser.Handlers {
 			}
 			else if (code == 444 || (code >= 500 && code <= 599)) {
 
-				// show offline "cannot connect to server" page
-				frame.LoadUrl(BrowserConfig.CannotConnectURL);
+				// show offline "cannot connect to server" page; pass the failed URL so
+				// the page can offer a "retry" button (it stays local, nothing is sent out)
+				frame.LoadUrl(BrowserConfig.CannotConnectURL + "?path=" + url.EncodeURL());
 			}
 
 		}

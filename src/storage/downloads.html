@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>下载</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #1e1f24;
+    color: #e6e6e6;
+    font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  body { align-items: flex-start; }
+  main { width: 100%; max-width: 820px; padding: 32px; }
+  .empty { text-align: center; color: #86868f; margin-top: 40px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li {
+    background: #2a2c33;
+    border: 1px solid #3a3d46;
+    border-radius: 6px;
+    padding: 12px 14px;
+    margin: 0 0 10px;
+  }
+  .row { display: flex; align-items: center; gap: 12px; }
+  .name { flex: 1; font-size: 14px; word-break: break-all; }
+  .meta { font-size: 12px; color: #a8a8b3; margin-top: 6px; word-break: break-all; }
+  .bar { height: 4px; background: #3a3d46; border-radius: 2px; margin-top: 8px; overflow: hidden; }
+  .bar > div { height: 100%; background: #2f6fed; width: 0; }
+  .ok { color: #5cc98a; } .bad { color: #e06c6c; }
+  h1 { font-size: 28px; font-weight: 600; margin: 0 0 12px; }
+  p { color: #a8a8b3; line-height: 1.6; margin: 0 0 16px; font-size: 14px; }
+  .url {
+    display: block;
+    word-break: break-all;
+    background: #2a2c33;
+    border: 1px solid #3a3d46;
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin: 0 0 24px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 13px;
+    color: #cfd2da;
+    text-align: left;
+  }
+  .actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  button {
+    cursor: pointer;
+    border: 1px solid #3a3d46;
+    border-radius: 6px;
+    background: #2a2c33;
+    color: #e6e6e6;
+    padding: 9px 16px;
+    font-size: 14px;
+  }
+  button:hover { background: #343741; }
+  button.primary { background: #2f6fed; border-color: #2f6fed; }
+  button.primary:hover { background: #3b7bf5; }
+  .note { margin-top: 20px; font-size: 12px; color: #86868f; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>下载</h1>
+  <p>文件保存在程序目录下的 <code>downloads</code> 文件夹。</p>
+  <ul id="list"></ul>
+  <p class="empty hidden" id="empty">暂无下载。</p>
+  <p class="empty bad hidden" id="error">无法读取下载列表。</p>
+</main>
+<script>
+(function () {
+  var list = document.getElementById("list");
+  var empty = document.getElementById("empty");
+  var error = document.getElementById("error");
+  var host = null;
+
+  function fmtBytes(n) {
+    n = Number(n) || 0;
+    var units = ["B", "KB", "MB", "GB", "TB"];
+    var i = 0;
+    while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+    return (i === 0 ? n : n.toFixed(1)) + " " + units[i];
+  }
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = String(text); // textContent only: names/URLs come from websites
+    return e;
+  }
+
+  function fileName(d) {
+    var p = d.FullPath || d.SuggestedFileName || d.Url || "";
+    var parts = String(p).split(/[\\/]/);
+    return parts[parts.length - 1] || "download";
+  }
+
+  function render(items) {
+    list.textContent = "";
+    error.classList.add("hidden");
+    items = (items || []).slice().sort(function (a, b) { return (b.Id || 0) - (a.Id || 0); });
+    empty.classList.toggle("hidden", items.length > 0);
+
+    items.forEach(function (d) {
+      var li = el("li");
+      var row = el("div", "row");
+      row.appendChild(el("span", "name", fileName(d)));
+
+      var status;
+      if (d.IsComplete) status = el("span", "ok", "已完成");
+      else if (d.IsCancelled) status = el("span", "bad", "已取消");
+      else if (d.IsInProgress) status = el("span", null, (d.PercentComplete >= 0 ? d.PercentComplete + "%" : "下载中"));
+      else status = el("span", "bad", "已中断");
+      row.appendChild(status);
+
+      if (d.IsInProgress && !d.IsComplete && !d.IsCancelled) {
+        var cancel = el("button", null, "取消");
+        cancel.addEventListener("click", function () {
+          cancel.disabled = true;
+          Promise.resolve(host.cancelDownload(d.Id)).then(refresh, refresh);
+        });
+        row.appendChild(cancel);
+      }
+      li.appendChild(row);
+
+      var meta = fmtBytes(d.ReceivedBytes) + (d.TotalBytes > 0 ? " / " + fmtBytes(d.TotalBytes) : "");
+      if (d.IsInProgress && d.CurrentSpeed > 0) meta += " · " + fmtBytes(d.CurrentSpeed) + "/s";
+      if (d.FullPath) meta += " · " + d.FullPath;
+      li.appendChild(el("div", "meta", meta));
+
+      if (d.IsInProgress && d.PercentComplete >= 0) {
+        var bar = el("div", "bar");
+        var fill = el("div");
+        fill.style.width = Math.min(100, d.PercentComplete) + "%";
+        bar.appendChild(fill);
+        li.appendChild(bar);
+      }
+      list.appendChild(li);
+    });
+  }
+
+  function refresh() {
+    if (!host) return;
+    Promise.resolve(host.getDownloads()).then(function (json) {
+      render(JSON.parse(json || "[]"));
+    }, function () {
+      error.classList.remove("hidden");
+    });
+  }
+
+  function start() {
+    // host 由浏览器通过 CefSharp JS 绑定注入（见 HostHandler）
+    var cef = window.CefSharp || window.cefSharp;
+    var bind = cef && cef.BindObjectAsync ? cef.BindObjectAsync("host") : Promise.resolve();
+    bind.then(function () {
+      host = window.host;
+      if (!host) { error.classList.remove("hidden"); return; }
+      refresh();
+      setInterval(refresh, 1000);
+    }, function () {
+      error.classList.remove("hidden");
+    });
+  }
+
+  start();
+})();
+</script>
+</body>
+</html>

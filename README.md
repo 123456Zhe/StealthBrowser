@@ -18,6 +18,12 @@
 - **Chromium 内核（内嵌）**：发布包自带 CefSharp/CEF（构建时用最新稳定版），
   不依赖系统组件，老机器、U 盘便携即插即用；.NET 8 self-contained 发布，
   目标电脑不需要装任何 .NET。
+- **网站权限默认不放行**：摄像头、麦克风、剪贴板读取、MIDI SysEx 等敏感权限不再全局自动允许，
+  网站请求时按来源（origin）弹窗询问：拒绝 / 总是拒绝 / 允许一次 / 总是允许；
+  “总是”的选择存在 `data/permissions.json`，可在主菜单 “Clear site permissions...” 一键清除。
+  通知、定位、窗口管理、协议处理器、屏幕共享等不支持的权限一律拒绝。
+  （编译期开关见 `src/Config/BrowserConfig.cs`：`Camera`/`Microphone`/`JavascriptClipboard` 为 true
+  表示“允许询问”，`WebMidi` 默认关闭。）
 - **数据持久化**：Cookie、登录态、历史记录、localStorage 全存在程序目录下的 `data` 文件夹，
   下载存到 `downloads` 文件夹；整个文件夹拷走即迁移，公共电脑上也不怕。
 

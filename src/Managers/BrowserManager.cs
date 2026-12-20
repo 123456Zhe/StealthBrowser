@@ -17,6 +17,9 @@ namespace StealthBrowser.Managers {
 		private static RequestHandler rHandler;
 		private static PermissionHandler pHandler;
 
+		/// <summary>The shared site-permission handler (for the "clear site permissions" menu).</summary>
+		public static PermissionHandler Permissions => pHandler;
+
 		public static void Init(MainForm form) {
 
 			if (Cef.IsInitialized != true) {

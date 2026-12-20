@@ -71,19 +71,21 @@ namespace StealthBrowser.Config {
 		/// </summary>
 		public static bool WebGL = true;
 		/// <summary>
-		/// Can JS on webpages access WebRTC streams?
+		/// May webpages request camera/microphone streams (getUserMedia) at all?
+		/// Even when true, every site must be approved by the user first (see PermissionHandler).
 		/// </summary>
 		public static bool WebRTC = true;
 		/// <summary>
-		/// Can JS on webpages access MIDI devices using WebMidi API?
+		/// May webpages request full MIDI device control (Web MIDI SysEx)?
+		/// Off by default; when on, each site still has to be approved by the user.
 		/// </summary>
-		public static bool WebMidi = true;
+		public static bool WebMidi = false;
 		/// <summary>
-		/// Can JS on webpages access Web Cameras?
+		/// May webpages request the camera? When true the user is asked per site; when false it is always denied.
 		/// </summary>
 		public static bool Camera = true;
 		/// <summary>
-		/// Can JS on webpages access Microphone?
+		/// May webpages request the microphone? When true the user is asked per site; when false it is always denied.
 		/// </summary>
 		public static bool Microphone = true;
 		/// <summary>
@@ -91,9 +93,16 @@ namespace StealthBrowser.Config {
 		/// </summary>
 		public static bool Javascript = true;
 		/// <summary>
-		/// Can JS on webpages access the clipboard?
+		/// May JS on webpages write to the clipboard (copy/cut) and request clipboard read access?
+		/// Reading the clipboard via the async Clipboard API always asks the user per site.
 		/// </summary>
 		public static bool JavascriptClipboard = true;
+		/// <summary>
+		/// May JS read the clipboard with document.execCommand("paste") WITHOUT asking?
+		/// Off: a page could otherwise silently read whatever the user last copied.
+		/// (Normal Ctrl+V pasting by the user is unaffected.)
+		/// </summary>
+		public static bool JavascriptDomPaste = false;
 		/// <summary>
 		/// Can webpages access local files?
 		/// </summary>
@@ -149,7 +158,7 @@ namespace StealthBrowser.Config {
 			config.Javascript = Javascript.ToCefState();
 			config.JavascriptAccessClipboard = JavascriptClipboard.ToCefState();
 			config.JavascriptCloseWindows = CefState.Disabled;
-			config.JavascriptDomPaste = JavascriptClipboard.ToCefState();
+			config.JavascriptDomPaste = (JavascriptClipboard && JavascriptDomPaste).ToCefState();
 			config.RemoteFonts = CefState.Enabled;
 
 			return config;
@@ -174,10 +183,10 @@ namespace StealthBrowser.Config {
 				settings.CefCommandLineArgs.Add("allow-file-access-from-files", "1");
 			}
 
-			// enable webRTC streams
-			if (WebRTC) {
-				settings.CefCommandLineArgs.Add("enable-media-stream", "1");
-			}
+			// NOTE (Issue #8): do NOT pass "--enable-media-stream". That switch grants
+			// camera/microphone to every site without asking and bypasses
+			// PermissionHandler.OnRequestMediaAccessPermission entirely. WebRTC itself
+			// keeps working; media access is now granted per site by the user.
 
 			if (currentProxyMode == ProxyMode.AutoDetect) 
 			{

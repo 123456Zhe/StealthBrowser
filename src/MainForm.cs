@@ -52,6 +52,7 @@ namespace StealthBrowser {
 			InitDisabledIcons();
 			InitToolbar();
 			InitStealth();
+			InitSitePermissionsMenu();
 
 			// start with the last tabs
 			LoadLastTabs();
@@ -1021,6 +1022,28 @@ namespace StealthBrowser {
 		private void MMPrevTab_Click(object sender, EventArgs e) => PrevTab();
 
 		private void MMDownloads_Click(object sender, EventArgs e) => OpenDownloads();
+
+		/// <summary>
+		/// Adds "Clear site permissions..." to the main menu, so remembered
+		/// camera/microphone/clipboard decisions can be revoked (Issue #8).
+		/// </summary>
+		private void InitSitePermissionsMenu() {
+			var item = new ToolStripMenuItem("Clear site permissions...");
+			item.Click += (s, e) => {
+				var handler = BrowserManager.Permissions;
+				if (handler == null) return;
+				if (handler.SavedDecisionCount == 0) {
+					MessageBox.Show(this, "没有已保存的网站权限。", "网站权限", MessageBoxButtons.OK, MessageBoxIcon.Information);
+					return;
+				}
+				if (MessageBox.Show(this, "清除所有网站的“总是允许 / 总是拒绝”记录？之后网站再请求摄像头、麦克风、剪贴板等权限时会重新询问。",
+						"网站权限", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) {
+					handler.ClearSavedDecisions();
+				}
+			};
+			int idx = MainMenu.Items.IndexOf(MMDownloads);
+			MainMenu.Items.Insert(idx >= 0 ? idx + 1 : MainMenu.Items.Count, item);
+		}
 		private void MMPrint_Click(object sender, EventArgs e) => Print();
 		private void MMPrintPDF_Click(object sender, EventArgs e) => PrintToPDF();
 
