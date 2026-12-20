@@ -24,7 +24,8 @@ namespace StealthBrowser.Handlers {
 		}
 
 		public void Dispose() {
-
+			stream?.Dispose();
+			stream = null;
 		}
 
 		//
@@ -86,6 +87,21 @@ namespace StealthBrowser.Handlers {
 					});
 
 					// handle the request at a later time
+					handleRequest = false;
+					return true;
+				}
+
+				// Issue #5: a missing internal page must not cancel the request
+				// (that left a blank tab). Fall back to the built-in "not found" page.
+				string fallback = Path.Combine(storageRoot, "errors", "notFound.html");
+				if (File.Exists(fallback)) {
+					Task.Factory.StartNew(() => {
+						using (callback) {
+							stream = new FileStream(fallback, FileMode.Open, FileAccess.Read);
+							mimeType = ResourceHandler.GetMimeType(".html");
+							callback.Continue();
+						}
+					});
 					handleRequest = false;
 					return true;
 				}
@@ -182,9 +198,17 @@ namespace StealthBrowser.Handlers {
 			var buffer = new byte[dataOut.Length];
 			bytesRead = stream.Read(buffer, 0, buffer.Length);
 
-			dataOut.Write(buffer, 0, buffer.Length);
+			// Issue #6: only write the bytes actually read. Writing buffer.Length
+			// padded the last (partial) chunk with zero bytes.
+			if (bytesRead > 0) {
+				dataOut.Write(buffer, 0, bytesRead);
+				return true;
+			}
 
-			return bytesRead > 0;
+			// end of data: release the file handle right away
+			stream.Dispose();
+			stream = null;
+			return false;
 
 		}
 
