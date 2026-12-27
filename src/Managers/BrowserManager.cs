@@ -8,8 +8,6 @@ using StealthBrowser.Utils;
 namespace StealthBrowser.Managers {
 	internal static class BrowserManager {
 
-		public static HostHandler _HostHandler;
-
 		private static DownloadHandler dHandler;
 		private static ContextMenuHandler mHandler;
 		private static LifeSpanHandler lHandler;
@@ -60,7 +58,6 @@ namespace StealthBrowser.Managers {
 				kHandler = new KeyboardHandler(form);
 				rHandler = new RequestHandler(form);
 				pHandler = new PermissionHandler();
-				_HostHandler = new HostHandler(form);
 
 			}
 		}

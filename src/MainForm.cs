@@ -281,12 +281,35 @@ namespace StealthBrowser {
 			// save tab obj in tabstrip
 			tabStrip.Tag = tab;
 
-			// handle downloads page
-			if (url.StartsWith(BrowserConfig.InternalScheme + ":")) {
-				browser.JavascriptObjectRepository.Register("host", BrowserManager._HostHandler, BindingOptions.DefaultBinder);
-			}
+			// host JS binding follows the tab's current page (see SyncHostBinding)
+			SyncHostBinding(browser, url);
 
 			return tab;
+		}
+
+		/// <summary>
+		/// Keep the `host` JS binding in sync with what a tab is showing: only
+		/// internal pages (stealthbrowser:...) get it, navigating away removes
+		/// it and navigating back re-registers it. CefSharp bindings otherwise
+		/// survive navigation, which would expose host.getDownloads() etc. to
+		/// any external site opened in a tab that started on an internal page.
+		/// HostHandler additionally re-checks the address on every call.
+		/// </summary>
+		private void SyncHostBinding(ChromiumWebBrowser browser, string address) {
+			if (browser == null) return;
+			var repository = browser.JavascriptObjectRepository;
+			if (repository == null) return;
+
+			bool isInternal = !string.IsNullOrEmpty(address)
+				&& address.StartsWith(BrowserConfig.InternalScheme + ":", StringComparison.OrdinalIgnoreCase);
+			if (isInternal) {
+				if (!repository.IsBound("host")) {
+					repository.Register("host", new HostHandler(this, browser), BindingOptions.DefaultBinder);
+				}
+			}
+			else if (repository.IsBound("host")) {
+				repository.UnRegister("host");
+			}
 		}
 
 		public BrowserTab GetTabByBrowser(IWebBrowser browser) {
@@ -534,6 +557,9 @@ namespace StealthBrowser {
 
 		private void Browser_URLChanged(object sender, AddressChangedEventArgs e) {
 			InvokeIfNeeded(() => {
+				// host binding follows the address on every tab, current or not
+				SyncHostBinding(sender as ChromiumWebBrowser, e.Address);
+
 				// if current tab
 				if (sender == CurBrowser) {
 
